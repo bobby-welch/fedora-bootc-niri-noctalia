@@ -199,7 +199,10 @@ RUN test "$(stat -c '%g:%a' /opt/1Password/1Password-BrowserSupport)" = 1500:275
 # for the run. No syslog in a build container: a temporary drop-in turns it off
 # (dracut has no command-line option for it).
 # Any dracut error, or a dracut module the base initramfs had, fails the build.
+# build/patch-dracut-crypt.sh fixes a dracut bug first (a failing duplicate
+# disk unlock job); the check below confirms the initramfs has the fix.
 RUN set -eu; \
+    /tmp/build/patch-dracut-crypt.sh; \
     kver=$(ls /usr/lib/modules); \
     test "$(echo "$kver" | wc -w)" = 1; \
     img="/usr/lib/modules/$kver/initramfs.img"; \
@@ -224,6 +227,9 @@ RUN set -eu; \
     grep -q '/drm/xe/xe\.ko' /tmp/initramfs.lst; \
     grep -q '/drm/i915/i915\.ko' /tmp/initramfs.lst; \
     grep -q 'consolefonts/latarcyrheb-sun32' /tmp/initramfs.lst; \
+    crypt=$(grep -o '[^ ]*/hooks/[^ ]*parse-crypt\.sh' /tmp/initramfs.lst | head -1); \
+    test -n "$crypt"; \
+    if lsinitrd -f "$crypt" "$img" | grep -F 'str_replace "$luksname"'; then exit 1; fi; \
     if grep -E '/drm/(nouveau|amd|radeon|nova)/|/nova-core/|firmware/(nvidia|amdgpu|radeon)/' /tmp/initramfs.lst; then exit 1; fi; \
     echo "initramfs: $(du -h "$img" | cut -f1), dracut modules: $(wc -l < /tmp/modules.base) -> $(wc -l < /tmp/modules.new)"; \
     rm /tmp/initramfs.lst /tmp/dracut.log /tmp/modules.base /tmp/modules.new

@@ -352,4 +352,3 @@ Anything that should exist on the installed system goes in `files/` (copied to `
 - **An X11-only app won't start:** Xwayland is off on purpose. Re-enable it in the Niri config only if you need that app.
 - **`bootc upgrade` reports a signature error:** don't override it. Check `cosign verify` (see [Security](#security)) and the latest run in GitHub Actions; a failed or unsigned build should never be installed.
 - **Installer screen stays black, or shows "Pane is dead (signal 11)":** use the **basic graphics** boot entry. Its `nomodeset` stays in the installer; the installed system uses the normal graphics driver.
-- **"Failed to start systemd-cryptsetup@… Unit … not found" next to the disk passphrase prompt:** harmless. Two parts of the boot process both try to start the disk unlock; the one asking for your passphrase is the one that works.
