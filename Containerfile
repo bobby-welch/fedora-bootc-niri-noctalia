@@ -241,7 +241,6 @@ RUN systemctl enable \
       thermald.service \
       intel_lpmd.service \
       firewalld.service \
-      flathub-setup.service \
       virtqemud.socket \
       virtnetworkd.socket \
       virtstoraged.socket \
@@ -255,6 +254,11 @@ RUN systemctl --global enable ssh-agent.socket
 RUN systemctl disable sshd.service \
     && firewall-offline-cmd --remove-service=ssh \
     && echo "Firewall zone $(firewall-offline-cmd --get-default-zone) allows: $(firewall-offline-cmd --list-services)"
+
+# Flathub is the only Flatpak remote: flatpak adds it from remotes.d the first
+# time it runs, offline. Fedora's unit would add its registry on first boot.
+RUN systemctl disable flatpak-add-fedora-repos.service \
+    && grep -qx 'Url=https://dl.flathub.org/repo/' /usr/share/flatpak/remotes.d/flathub.flatpakrepo
 
 # The base image's tmpfiles config (rpm-ostree-0-integration-opt-usrlocal.conf)
 # lists /usr/local/sbin, which the image lacks; on the read-only /usr it would

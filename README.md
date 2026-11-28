@@ -203,7 +203,7 @@ Noctalia's lock screen then accepts the finger or the password (`fingerprint = t
 
 ### Flatpak apps
 
-Flathub is added automatically on the first boot with a network connection:
+Flathub is the only remote. The image ships it (`/usr/share/flatpak/remotes.d/flathub.flatpakrepo`), so it's there from the first `flatpak` command, even offline; Fedora's Flatpak registry isn't added:
 
 ```bash
 flatpak install flathub <app-id>
@@ -314,7 +314,7 @@ virt-manager, libvirt and QEMU are in the image, for trying installers and risky
 virt-manager --connect qemu:///system     # asks for your password once
 ```
 
-UEFI with Secure Boot, an emulated TPM and a NAT network (`virbr0`, 192.168.122.0/24) are available. Storage is disk images in folders; network storage pools (iSCSI, NFS, Gluster, Ceph) aren't installed. Copy ISOs to `/var/lib/libvirt/images` first: QEMU isn't allowed to read files in your home directory.
+UEFI with Secure Boot, an emulated TPM and a NAT network (`virbr0`, 192.168.122.0/24) are available. Storage is disk images in folders (NFS shares work too); iSCSI, Gluster and Ceph pools aren't installed. Copy ISOs to `/var/lib/libvirt/images` first: QEMU isn't allowed to read files in your home directory.
 
 ## Building and testing locally
 
