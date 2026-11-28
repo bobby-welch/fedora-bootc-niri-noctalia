@@ -23,6 +23,11 @@ RUN dnf5 install -y \
 # image-builder takes shim and grub from /boot/efi.
 RUN mkdir -p /boot/efi && cp -ra /usr/lib/efi/*/*/EFI /boot/efi
 
+# The base image's tmpfiles config lists /usr/local/sbin, which it lacks.
+# osbuild runs tmpfiles before each stage with /usr read-only, so every stage
+# logged an error; ship the empty directory (as ../Containerfile does).
+RUN mkdir -p /usr/local/sbin
+
 COPY iso.yaml /usr/lib/image-builder/bootc/iso.yaml
 COPY interactive-defaults.ks /usr/share/anaconda/interactive-defaults.ks
 COPY anaconda.conf /etc/anaconda/conf.d/90-installer.conf

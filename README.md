@@ -203,7 +203,7 @@ Noctalia's lock screen then accepts the finger or the password (`fingerprint = t
 
 ### Flatpak apps
 
-Flathub is the only remote. The image ships it (`/usr/share/flatpak/remotes.d/flathub.flatpakrepo`), so it's there from the first `flatpak` command, even offline; Fedora's Flatpak registry isn't added:
+Flathub is the only remote. The image ships it (`/usr/share/flatpak/remotes.d/flathub.flatpakrepo`), so it's there from the first `flatpak` command in your desktop session, even offline (over SSH it doesn't appear until then: setting it up needs a local session); Fedora's Flatpak registry isn't added:
 
 ```bash
 flatpak install flathub <app-id>

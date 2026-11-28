@@ -46,6 +46,7 @@ iso:
     # image-builder from Fedora's signed RPM, on the same pinned base.
     # unconfined_t: the host has no osbuild-selinux policy.
     # The osbuild store needs a volume: it gets relabeled, and overlayfs refuses.
+    # /usr/local/sbin: osbuild's tmpfiles run needs it (see iso/Containerfile).
     base=$(sed -n 's/^FROM //p' Containerfile)
     mkdir -p iso/output
     sudo podman run --rm --privileged --security-opt label=type:unconfined_t \
@@ -53,7 +54,8 @@ iso:
       -v image-builder-store:/var/cache/image-builder/store \
       -v "$PWD/iso/output:/output" -w /output \
       -e INSTALLER=localhost/{{image}}-installer:dev -e PAYLOAD="$repo:45" \
-      "$base" bash -c 'dnf5 -yq install image-builder > /dev/null \
+      "$base" bash -c 'mkdir -p /usr/local/sbin \
+        && dnf5 -yq install image-builder > /dev/null \
         && image-builder build --bootc-ref "$INSTALLER" \
              --bootc-installer-payload-ref "$PAYLOAD" \
              --bootc-default-fs ext4 bootc-generic-iso'
