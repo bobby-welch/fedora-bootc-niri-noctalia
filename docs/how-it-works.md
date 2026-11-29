@@ -96,7 +96,7 @@ git switch -c my-change ─► edit, commit ─► git push ─► gh pr create
 - A **branch** is a parallel line of work; `main` is untouched until the merge.
 - The **PR build** proves the change works before it reaches `main`.
 - **Branch protection** applies to everyone, Renovate and admins included.
-- A **squash merge** turns the branch into one commit with the PR's title, so `git log` reads as a changelog.
+- A **squash merge** turns the branch into one commit with the PR's title, so `git log` reads as a changelog. `--auto` merges as soon as the checks pass; GitHub then deletes the branch (the repo setting "Automatically delete head branches").
 - PR builds never publish or sign: unreviewed code can never produce an image the laptop accepts.
 
 ## 4. Trust: signatures
@@ -145,7 +145,7 @@ If any build fails, nothing merges and the published image stays on the last goo
 
 | Situation | Action |
 | --- | --- |
-| Green (for example a major Action version) | Read the release notes, then `gh pr merge <n> --squash --delete-branch` |
+| Green (for example a major Action version) | Read the release notes, then `gh pr merge <n> --squash --auto` |
 | Red, needs a small fix (Nerd Fonts) | `gh pr checkout <n>`, fix, commit, push, wait for green, merge |
 | Red, unclear | `gh run view --log-failed`; rerun with `gh run rerun <id>` if it was an upstream hiccup |
 | Not wanted | Close the PR; Renovate ignores that version |
@@ -159,7 +159,7 @@ v=$(sed -n 's/^ARG NERD_FONTS_VERSION=//p' Containerfile)
 sum=$(curl -fsSL "https://github.com/ryanoasis/nerd-fonts/releases/download/v$v/IosevkaTerm.tar.xz" | sha256sum | cut -d' ' -f1)
 sed -i "s/^ARG NERD_FONTS_SHA256=.*/ARG NERD_FONTS_SHA256=$sum/" Containerfile
 git commit -qam "Nerd Fonts $v checksum" && git push
-sleep 20; gh pr checks <n> --watch && gh pr merge <n> --squash --delete-branch
+sleep 20; gh pr checks <n> --watch && gh pr merge <n> --squash --auto
 git switch main && git pull --ff-only
 ```
 

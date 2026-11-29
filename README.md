@@ -149,7 +149,10 @@ Upload the same key again as a **signing** key, or your commits won't show as Ve
 gh auth refresh -h github.com -s admin:ssh_signing_key
 gh ssh-key add ~/.ssh/id_ed25519.pub --type signing --title my-laptop
 gh ssh-key list          # the new key, once for authentication and once for signing
+gh auth refresh -h github.com --reset-scopes   # drop the key scopes again
 ```
+
+The last line takes `gh` back to its default scopes (`repo`, `read:org`, `gist`): uploading keys needs `admin:public_key` and `admin:ssh_signing_key`, nothing afterwards does. Add one back only to upload a key (`gh auth refresh -s admin:public_key`).
 
 Reinstalling? Delete the old installation's keys (both types) under GitHub's **Settings → SSH and GPG keys** once a commit from the new key shows as Verified.
 
@@ -315,6 +318,8 @@ virt-manager --connect qemu:///system     # asks for your password once
 ```
 
 UEFI with Secure Boot, an emulated TPM and a NAT network (`virbr0`, 192.168.122.0/24) are available. Storage is disk images in folders (NFS shares work too); iSCSI, Gluster and Ceph pools aren't installed. Copy ISOs to `/var/lib/libvirt/images` first: QEMU isn't allowed to read files in your home directory.
+
+Deleting a VM that had a TPM leaves its log behind, still carrying the SELinux label libvirt gave it while the VM ran. Remove it with the VM: `sudo rm /var/log/swtpm/libvirt/qemu/<name>-swtpm.log`.
 
 ## Building and testing locally
 
