@@ -51,6 +51,8 @@ RUN dnf5 install -y \
 # Desktop, applications, and CLI tools.
 # plymouth-system-theme: Fedora's boot splash (bgrt), which draws the disk
 # passphrase prompt; with an encrypted disk it waits for the graphics driver.
+# age: encrypts the daily Obsidian vault backup (a dotfiles user timer) to a
+# public key, so the laptop holds no key that can decrypt it.
 RUN dnf5 --setopt=install_weak_deps=False install -y \
       plymouth-system-theme \
       greetd \
@@ -91,6 +93,7 @@ RUN dnf5 --setopt=install_weak_deps=False install -y \
       git-delta \
       git-lfs \
       betterleaks \
+      age \
       ShellCheck \
       gh \
       just \
