@@ -247,6 +247,7 @@ RUN systemctl enable \
       thermald.service \
       intel_lpmd.service \
       firewalld.service \
+      flatpak-system-update.timer \
       virtqemud.socket \
       virtnetworkd.socket \
       virtstoraged.socket \
