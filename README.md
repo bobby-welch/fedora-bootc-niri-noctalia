@@ -212,6 +212,17 @@ Flathub is the only remote. The image ships it (`/usr/share/flatpak/remotes.d/fl
 flatpak install flathub <app-id>
 ```
 
+Apps install system-wide by default, and a daily timer updates them (`flatpak update --system`). It runs at a random time in the two hours after midnight; if the laptop was asleep or off then, it runs soon after it wakes or boots. Running apps switch to the new version the next time they start. Updates that ask for new permissions are accepted without a prompt, so check an app's access after it updates:
+
+```bash
+systemctl list-timers flatpak-system-update.timer      # next and last run
+journalctl -u flatpak-system-update.service            # what the last runs did
+flatpak history --since=7days                          # installs, updates, removals
+flatpak info --show-permissions <app-id>               # what an app can access now
+```
+
+Pause it with `sudo systemctl disable --now flatpak-system-update.timer` (re-enable later with `enable --now`).
+
 ### Printing
 
 Network printers that support AirPrint or IPP Everywhere print without a driver (the Brother HL-L2340DW does). List the printers CUPS finds, add yours as a queue, make it the default and print a test page:
@@ -340,7 +351,7 @@ Anything that should exist on the installed system goes in `files/` (copied to `
 | Path | Purpose |
 | --- | --- |
 | `Containerfile` | The image: packages, hardware support, services, checks |
-| `files/` | System config: greetd login, Niri and starter app configs, container signature policy, package repos, SSH, DNS, boot and update settings |
+| `files/` | System config: greetd login, Niri and starter app configs, container signature policy, package repos, SSH, DNS, boot and update settings (bootc and Flatpak) |
 | `build/` | Build-time checks and helpers |
 | `iso/` | The installer ISO: Anaconda environment, boot menu, kickstart |
 | `cosign.pub` | Public half of the signing key |

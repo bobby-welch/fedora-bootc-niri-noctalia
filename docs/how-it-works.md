@@ -42,7 +42,7 @@ recipe (Containerfile, in Git) ─► built and signed image (ghcr.io) ─► la
 9. **Configuration:** `files/` copied to `/`, plus the public signing key.
 10. **Initramfs:** rebuilt with dracut so it includes Plymouth, whose dracut module brings in the graphics drivers (Fedora's bootc image has neither). NVIDIA and AMD drivers are left out (`omit_drivers` in `files/usr/lib/dracut/dracut.conf.d/60-omit-gpu-drivers.conf`): with their firmware they would double the initramfs. The build fails if Plymouth, the Intel drivers (`xe`, `i915`) or the console font are missing, or an omitted driver got in. Before the rebuild, `build/patch-dracut-crypt.sh` works around a dracut bug: its crypt module doubles the backslashes in a `systemd-cryptsetup@` unit name that udev and dracut's initqueue keep literal, so a duplicate unlock job failed at every boot ("Unit … not found"; the real unlock comes from systemd's cryptsetup generator). The script fails the build once dracut changes that code; then check whether dracut fixed it and remove the patch.
 11. **Checks:** the build fails if a repo lacks GPG checking, 1Password's permissions are wrong, the container policy doesn't reject by default, or the Niri config is invalid.
-12. **Services:** enable what should run (greetd, firewalld, thermald, libvirt sockets, the SSH agent); disable sshd and Fedora's Flatpak remote setup (Flathub comes from `files/usr/share/flatpak/remotes.d`).
+12. **Services:** enable what should run (greetd, firewalld, thermald, libvirt sockets, the daily Flatpak update timer, the SSH agent); disable sshd and Fedora's Flatpak remote setup (Flathub comes from `files/usr/share/flatpak/remotes.d`).
 13. **Cleanup:** caches, build helpers, `/run` and `/tmp` leftovers, the random seed, authselect's build-time checksum.
 14. **Lint:** `bootc container lint --fatal-warnings`. Any warning fails the build.
 
@@ -187,7 +187,7 @@ A daily timer runs `bootc upgrade`, which downloads, verifies and stages the upd
 
 A file in `/etc` that you have edited stops receiving image updates. `/var` is copied only at first install, so package directories there are declared in `files/usr/lib/tmpfiles.d/bootc-var.conf`.
 
-No `dnf install` on the laptop: desktop apps come from Flatpak, system tools from the Containerfile, experiments run in podman containers.
+No `dnf install` on the laptop: desktop apps come from Flatpak, system tools from the Containerfile, experiments run in podman containers. Flatpak apps update separately from the image: `flatpak-system-update.timer` runs `flatpak update --system` daily and applies right away, with no reboot (apps pick it up when restarted).
 
 ### Rollback
 

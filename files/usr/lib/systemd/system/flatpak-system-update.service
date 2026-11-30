@@ -1,0 +1,13 @@
+# Update the system-wide Flatpak apps and runtimes (where flatpak install puts
+# them by default). Niri has no app store doing this, as GNOME Software would.
+# --noninteractive implies -y and accepts new app permissions without asking;
+# flatpak update also removes unused end-of-life runtimes.
+[Unit]
+Description=Update system Flatpaks
+Documentation=man:flatpak-update(1)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/flatpak update --system --noninteractive

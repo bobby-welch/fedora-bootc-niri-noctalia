@@ -1,0 +1,14 @@
+# Daily on the wall clock, so time asleep counts (a monotonic timer like
+# bootc's pauses during suspend). Persistent catches up on a run missed while
+# powered off; the random delay matches bootc's timer.
+[Unit]
+Description=Update system Flatpaks daily
+Documentation=man:flatpak-update(1)
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=2h
+
+[Install]
+WantedBy=timers.target
