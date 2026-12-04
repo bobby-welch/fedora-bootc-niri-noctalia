@@ -49,10 +49,7 @@ RUN dnf5 install -y \
     && dnf5 clean all
 
 # Desktop, applications, and CLI tools.
-# plymouth-system-theme: Fedora's boot splash (bgrt), which draws the disk
-# passphrase prompt; with an encrypted disk it waits for the graphics driver.
 RUN dnf5 --setopt=install_weak_deps=False install -y \
-      plymouth-system-theme \
       greetd \
       greetd-selinux \
       tuigreet \
@@ -191,23 +188,26 @@ RUN test "$(stat -c '%g:%a' /opt/1Password/1Password-BrowserSupport)" = 1500:275
     && /tmp/build/check-repo-gpgcheck.sh \
     && yq -e '.default[0].type == "reject"' /etc/containers/policy.json > /dev/null
 
-# Rebuild the initramfs so it includes Plymouth, whose dracut module brings in
-# the graphics drivers (drm module, minus our omit_drivers), then check it has
-# Plymouth, the Intel drivers and the console font from kargs.d, and not the
-# omitted drivers.
+# Rebuild the initramfs for one fix: build/patch-dracut-crypt.sh removes a
+# dracut bug (a failing duplicate disk unlock job). Otherwise it stays Fedora's
+# base initramfs: no Plymouth and no graphics drivers, so the firmware's display
+# shows the disk passphrase prompt and nothing takes it over while you type.
 # /root links to /var/roothome, which only exists on a booted system: create it
 # for the run. No syslog in a build container: a temporary drop-in turns it off
 # (dracut has no command-line option for it).
-# Any dracut error, or a dracut module the base initramfs had, fails the build.
-# build/patch-dracut-crypt.sh fixes a dracut bug first (a failing duplicate
-# disk unlock job); the check below confirms the initramfs has the fix.
+# The build fails on any dracut error, if the dracut modules differ from the
+# base initramfs's, if Plymouth or a graphics driver got in, or if the fix is
+# missing.
 RUN set -eu; \
+    if rpm -q plymouth; then exit 1; fi; \
     /tmp/build/patch-dracut-crypt.sh; \
     kver=$(ls /usr/lib/modules); \
     test "$(echo "$kver" | wc -w)" = 1; \
     img="/usr/lib/modules/$kver/initramfs.img"; \
     lsinitrd -f usr/lib/dracut/modules.txt "$img" | sort > /tmp/modules.base; \
     test -s /tmp/modules.base; \
+    lsinitrd "$img" > /tmp/initramfs.base.lst; \
+    size_base=$(du -h "$img" | cut -f1); \
     mkdir /var/roothome; \
     mkdir -p /etc/dracut.conf.d; \
     echo 'sysloglvl=0' > /etc/dracut.conf.d/99-build-no-syslog.conf; \
@@ -218,21 +218,24 @@ RUN set -eu; \
     rmdir /var/roothome; \
     if grep -E 'dracut\[E\]|ERROR' /tmp/dracut.log; then exit 1; fi; \
     lsinitrd -f usr/lib/dracut/modules.txt "$img" | sort > /tmp/modules.new; \
-    missing=$(comm -23 /tmp/modules.base /tmp/modules.new); \
-    if [ -n "$missing" ]; then echo "dracut modules lost: $missing"; exit 1; fi; \
-    grep -qx plymouth /tmp/modules.new; \
-    grep -qx drm /tmp/modules.new; \
     lsinitrd "$img" > /tmp/initramfs.lst; \
-    grep -q 'plymouth/themes/bgrt/bgrt\.plymouth' /tmp/initramfs.lst; \
-    grep -q '/drm/xe/xe\.ko' /tmp/initramfs.lst; \
-    grep -q '/drm/i915/i915\.ko' /tmp/initramfs.lst; \
-    grep -q 'consolefonts/latarcyrheb-sun32' /tmp/initramfs.lst; \
+    echo "TEMPORARY: base dracut modules:"; tr '\n' ' ' < /tmp/modules.base; echo; \
+    echo "TEMPORARY: files only in base (<) or only in the rebuild (>):"; \
+    paths() { awk '$1 ~ /^[-dlcbps][-rwxsStT]+$/ { print $9 }' "$1" | sort -u; }; \
+    paths /tmp/initramfs.base.lst > /tmp/paths.base; paths /tmp/initramfs.lst > /tmp/paths.new; \
+    diff /tmp/paths.base /tmp/paths.new || true; rm /tmp/paths.base /tmp/paths.new; \
+    echo "TEMPORARY: base files matching gpu, drm, ish or plymouth:"; \
+    grep -iE '/gpu/|/drm/|ish|plymouth' /tmp/initramfs.base.lst | grep -v finish || true; \
+    if ! cmp -s /tmp/modules.base /tmp/modules.new; then \
+      echo "dracut modules differ from the base initramfs:"; \
+      diff /tmp/modules.base /tmp/modules.new || true; exit 1; \
+    fi; \
+    if grep -iE 'plymouth|/kernel/drivers/gpu/' /tmp/initramfs.lst; then exit 1; fi; \
     crypt=$(grep -o '[^ ]*/hooks/[^ ]*parse-crypt\.sh' /tmp/initramfs.lst | head -1); \
     test -n "$crypt"; \
     if lsinitrd -f "$crypt" "$img" | grep -F 'str_replace "$luksname"'; then exit 1; fi; \
-    if grep -E '/drm/(nouveau|amd|radeon|nova)/|/nova-core/|firmware/(nvidia|amdgpu|radeon)/' /tmp/initramfs.lst; then exit 1; fi; \
-    echo "initramfs: $(du -h "$img" | cut -f1), dracut modules: $(wc -l < /tmp/modules.base) -> $(wc -l < /tmp/modules.new)"; \
-    rm /tmp/initramfs.lst /tmp/dracut.log /tmp/modules.base /tmp/modules.new
+    echo "initramfs: $size_base -> $(du -h "$img" | cut -f1), dracut modules: $(wc -l < /tmp/modules.new)"; \
+    rm /tmp/initramfs.base.lst /tmp/initramfs.lst /tmp/dracut.log /tmp/modules.base /tmp/modules.new
 
 # niri-session still calls import-environment without names; systemd 262 only
 # warns. Recheck if the session loses its environment after a systemd update.

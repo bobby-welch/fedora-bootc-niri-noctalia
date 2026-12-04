@@ -8,7 +8,7 @@ The whole system is one container image, built daily by GitHub Actions. A laptop
 
 - **Image:** `ghcr.io/bobby-welch/fedora-bootc-niri-noctalia:45`
 - **Tested on:** Dell XPS 13 DX13260 (Intel Core 5 320, Wildcat Lake), with Secure Boot on
-- **Made for:** laptops with Intel graphics. On AMD or NVIDIA graphics it still boots, but the disk passphrase prompt appears only after Plymouth's 8-second wait, on the firmware's basic display: the initramfs leaves out those drivers.
+- **Made for:** laptops with Intel graphics.
 
 ## How it works
 
@@ -102,7 +102,7 @@ Back up the laptop first: the install erases the disk.
 
 Log in at the text login screen; Niri starts. `Mod` is the Super (Windows) key.
 
-The disk passphrase prompt is Plymouth's boot screen: the laptop maker's logo, a spinner and a password box (`Esc` shows the boot messages). It appears once the graphics driver is ready, a few seconds after the firmware logo, and also shows on an external monitor. This login and the text consoles (`Ctrl+Alt+F3`) use a large console font (`latarcyrheb-sun32`, 16×32), set by the image's `vconsole.font` kernel argument.
+The disk passphrase prompt is a line of text (`Please enter passphrase for disk …`); nothing shows as you type. It appears on the firmware's display, before the graphics driver loads (the initramfs has none), so it shows on the built-in screen but may not on an external monitor with the lid closed: type the passphrase anyway. The screen flickers once after the unlock, when the graphics driver takes over. The prompt, this login and the text consoles (`Ctrl+Alt+F3`) use the default 8×16 console font.
 
 ### Turn on signature enforcement
 

@@ -1,3 +1,0 @@
-# Readable console font on high-resolution screens (16x32, from kbd) for the
-# login and the text consoles. Overrides FONT= in /etc/vconsole.conf.
-kargs = ["vconsole.font=latarcyrheb-sun32"]
