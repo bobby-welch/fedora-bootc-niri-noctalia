@@ -206,7 +206,6 @@ RUN set -eu; \
     img="/usr/lib/modules/$kver/initramfs.img"; \
     lsinitrd -f usr/lib/dracut/modules.txt "$img" | sort > /tmp/modules.base; \
     test -s /tmp/modules.base; \
-    lsinitrd "$img" > /tmp/initramfs.base.lst; \
     size_base=$(du -h "$img" | cut -f1); \
     mkdir /var/roothome; \
     mkdir -p /etc/dracut.conf.d; \
@@ -219,13 +218,6 @@ RUN set -eu; \
     if grep -E 'dracut\[E\]|ERROR' /tmp/dracut.log; then exit 1; fi; \
     lsinitrd -f usr/lib/dracut/modules.txt "$img" | sort > /tmp/modules.new; \
     lsinitrd "$img" > /tmp/initramfs.lst; \
-    echo "TEMPORARY: base dracut modules:"; tr '\n' ' ' < /tmp/modules.base; echo; \
-    echo "TEMPORARY: files only in base (<) or only in the rebuild (>):"; \
-    paths() { awk '$1 ~ /^[-dlcbps][-rwxsStT]+$/ { print $9 }' "$1" | sort -u; }; \
-    paths /tmp/initramfs.base.lst > /tmp/paths.base; paths /tmp/initramfs.lst > /tmp/paths.new; \
-    diff /tmp/paths.base /tmp/paths.new || true; rm /tmp/paths.base /tmp/paths.new; \
-    echo "TEMPORARY: base files matching gpu, drm, ish or plymouth:"; \
-    grep -iE '/gpu/|/drm/|ish|plymouth' /tmp/initramfs.base.lst | grep -v finish || true; \
     if ! cmp -s /tmp/modules.base /tmp/modules.new; then \
       echo "dracut modules differ from the base initramfs:"; \
       diff /tmp/modules.base /tmp/modules.new || true; exit 1; \
@@ -235,7 +227,7 @@ RUN set -eu; \
     test -n "$crypt"; \
     if lsinitrd -f "$crypt" "$img" | grep -F 'str_replace "$luksname"'; then exit 1; fi; \
     echo "initramfs: $size_base -> $(du -h "$img" | cut -f1), dracut modules: $(wc -l < /tmp/modules.new)"; \
-    rm /tmp/initramfs.base.lst /tmp/initramfs.lst /tmp/dracut.log /tmp/modules.base /tmp/modules.new
+    rm /tmp/initramfs.lst /tmp/dracut.log /tmp/modules.base /tmp/modules.new
 
 # niri-session still calls import-environment without names; systemd 262 only
 # warns. Recheck if the session loses its environment after a systemd update.
