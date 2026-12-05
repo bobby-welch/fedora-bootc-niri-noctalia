@@ -20,6 +20,9 @@ COPY files/etc/yum.repos.d/ /etc/yum.repos.d/
 # fprintd drives fingerprint readers (Noctalia's lock screen uses it over D-Bus).
 # Both start on demand, so nothing runs on laptops without the hardware.
 # pciutils (lspci) for hardware checks; it used to arrive only as a weak dep.
+# No NetworkManager-bluetooth: it requires the mobile broadband plugin and
+# ModemManager, which ran at every boot, and only adds internet over a
+# Bluetooth tether. Bluetooth devices and phone hotspots don't need it.
 RUN dnf5 install -y \
       linux-firmware \
       alsa-sof-firmware \
@@ -41,7 +44,6 @@ RUN dnf5 install -y \
       fprintd \
       bluez \
       NetworkManager-wifi \
-      NetworkManager-bluetooth \
       zram-generator-defaults \
       firewalld \
       cups \
@@ -192,6 +194,34 @@ RUN dnf5 remove -y irqbalance \
     && test "$(stat -c %a /etc/bluetooth)" = 555 \
     && chmod 0755 /etc/bluetooth
 
+# Server and enterprise parts of the base image this laptop doesn't use; their
+# services started or were checked at every boot. SSSD: domain logins (Active
+# Directory, FreeIPA, LDAP); authselect's local profile and nsswitch don't use
+# it. NFS client tools and gssproxy (Kerberos for NFS). LVM: the installer
+# guide uses automatic partitioning (Btrfs on LUKS), never LVM.
+# mdadm stays: udisks2 requires it (through libblockdev-mdraid).
+# The build fails if a package is missing beforehand (Fedora renamed or dropped
+# it: update the list), if dnf removes anything else (a new dependent package:
+# review it), or if a package remains. ModemManager and the mobile broadband
+# plugin must stay out too (see the hardware step).
+RUN set -eu; \
+    pkgs="sssd-common sssd-client sssd-ad sssd-common-pac sssd-ipa sssd-krb5 \
+          sssd-krb5-common sssd-ldap sssd-nfs-idmap libsss_certmap libsss_idmap \
+          libsss_nss_idmap libsss_sudo \
+          nfs-utils nfs-common-utils nfs-client-utils nfsv3-client-utils \
+          nfsv4-client-utils gssproxy \
+          lvm2 lvm2-libs device-mapper-event device-mapper-event-libs"; \
+    rpm -q $pkgs; \
+    before=$(rpm -qa | wc -l); \
+    dnf5 remove -y $pkgs; \
+    dnf5 clean all; \
+    removed=$((before - $(rpm -qa | wc -l))); \
+    test "$removed" = "$(echo $pkgs | wc -w)" \
+      || { echo "removed $removed packages, expected $(echo $pkgs | wc -w)"; exit 1; }; \
+    for p in $pkgs ModemManager NetworkManager-wwan NetworkManager-bluetooth; do \
+      if rpm -q "$p"; then exit 1; fi; \
+    done
+
 # System configuration. Also restores 1password.repo, which its RPM rewrites.
 COPY files/ /
 COPY cosign.pub /etc/pki/containers/fedora-bootc-niri-noctalia.pub
@@ -211,8 +241,8 @@ RUN test "$(stat -c '%g:%a' /opt/1Password/1Password-BrowserSupport)" = 1500:275
 # for the run. No syslog in a build container: a temporary drop-in turns it off
 # (dracut has no command-line option for it).
 # The build fails on any dracut error, if the dracut modules differ from the
-# base initramfs's, if Plymouth or a graphics driver got in, or if the fix is
-# missing.
+# base initramfs's (minus lvm and nfs, whose packages are removed above), if
+# Plymouth or a graphics driver got in, or if the fix is missing.
 RUN set -eu; \
     if rpm -q plymouth; then exit 1; fi; \
     /tmp/build/patch-dracut-crypt.sh; \
@@ -221,6 +251,8 @@ RUN set -eu; \
     img="/usr/lib/modules/$kver/initramfs.img"; \
     lsinitrd -f usr/lib/dracut/modules.txt "$img" | sort > /tmp/modules.base; \
     test -s /tmp/modules.base; \
+    test "$(grep -cxE 'lvm|nfs' /tmp/modules.base)" = 2; \
+    grep -vxE 'lvm|nfs' /tmp/modules.base > /tmp/modules.expected; \
     size_base=$(du -h "$img" | cut -f1); \
     mkdir /var/roothome; \
     mkdir -p /etc/dracut.conf.d; \
@@ -233,16 +265,16 @@ RUN set -eu; \
     if grep -E 'dracut\[E\]|ERROR' /tmp/dracut.log; then exit 1; fi; \
     lsinitrd -f usr/lib/dracut/modules.txt "$img" | sort > /tmp/modules.new; \
     lsinitrd "$img" > /tmp/initramfs.lst; \
-    if ! cmp -s /tmp/modules.base /tmp/modules.new; then \
-      echo "dracut modules differ from the base initramfs:"; \
-      diff /tmp/modules.base /tmp/modules.new || true; exit 1; \
+    if ! cmp -s /tmp/modules.expected /tmp/modules.new; then \
+      echo "dracut modules differ from the base initramfs (minus lvm, nfs):"; \
+      diff /tmp/modules.expected /tmp/modules.new || true; exit 1; \
     fi; \
     if grep -iE 'plymouth|/kernel/drivers/gpu/' /tmp/initramfs.lst; then exit 1; fi; \
     crypt=$(grep -o '[^ ]*/hooks/[^ ]*parse-crypt\.sh' /tmp/initramfs.lst | head -1); \
     test -n "$crypt"; \
     if lsinitrd -f "$crypt" "$img" | grep -F 'str_replace "$luksname"'; then exit 1; fi; \
     echo "initramfs: $size_base -> $(du -h "$img" | cut -f1), dracut modules: $(wc -l < /tmp/modules.new)"; \
-    rm /tmp/initramfs.lst /tmp/dracut.log /tmp/modules.base /tmp/modules.new
+    rm /tmp/initramfs.lst /tmp/dracut.log /tmp/modules.base /tmp/modules.expected /tmp/modules.new
 
 # niri-session still calls import-environment without names; systemd 262 only
 # warns. Recheck if the session loses its environment after a systemd update.
@@ -271,6 +303,20 @@ RUN systemctl --global enable ssh-agent.socket
 RUN systemctl disable sshd.service \
     && firewall-offline-cmd --remove-service=ssh \
     && echo "Firewall zone $(firewall-offline-cmd --get-default-zone) allows: $(firewall-offline-cmd --list-services)"
+
+# systemd-homed manages portable home directories; accounts here are regular
+# ones. It ships in systemd-udev, so it can't be removed: disable it, which also
+# drops its D-Bus alias, so logins can't start it. pam_systemd_home then skips,
+# as it already does for regular accounts (PAM_USER_UNKNOWN, ignored).
+# mdadm's weekly RAID check and its monitor: no RAID on these laptops.
+# Anaconda installs don't run systemd's first-boot presets, so these stay off.
+RUN set -eu; \
+    units="systemd-homed.service systemd-homed-activate.service raid-check.timer mdmonitor.service"; \
+    systemctl disable $units; \
+    for u in $units; do \
+      test "$(systemctl is-enabled "$u" || true)" = disabled; \
+    done; \
+    test ! -e /etc/systemd/system/dbus-org.freedesktop.home1.service
 
 # Flathub is the only Flatpak remote: flatpak adds it from remotes.d the first
 # time it runs, offline. Fedora's unit would add its registry on first boot.
