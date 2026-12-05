@@ -1,4 +1,5 @@
-# Turn on the Intel IOMMU, which Fedora's kernel leaves off: devices on
-# Thunderbolt/USB4 ports can then only reach the memory they're given.
+# Turn on the Intel IOMMU, which Fedora's kernel leaves off: every device,
+# internal or on a Thunderbolt/USB4 port, can then only reach the memory it's
+# given. The firmware's opt-in turns it on by itself only for external ports.
 kargs = ["intel_iommu=on"]
 match-architectures = ["x86_64"]
