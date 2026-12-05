@@ -93,7 +93,7 @@ sudo cmp -n "$(stat -c %s iso/output/bootc-fedora-45-bootc-generic-iso-x86_64/bo
 Back up the laptop first: the install erases the disk.
 
 1. Boot from the USB drive (on a Dell or ThinkPad, press F12 at the logo for the boot menu). Choose **Install fedora-bootc-niri-noctalia**. If the screen stays black or shows "Pane is dead", reboot and choose **basic graphics**. Leave Secure Boot on: the installer and the installed system boot with it. On a ThinkPad, first turn on **Security → Secure Boot → Allow Microsoft 3rd Party UEFI CA** in the firmware setup (F1 at the logo): it's off by default on recent models, and without it the USB drive won't boot with Secure Boot on.
-2. **Installation Destination:** select only the internal disk (not the USB drive) and tick **Encrypt my data**. If the disk holds an old system, choose **Reclaim space → Delete all**. Choose a strong passphrase; you type it at every boot.
+2. **Installation Destination:** select only the internal disk (not the USB drive) and tick **Encrypt my data**. If the disk holds an old system, choose **Reclaim space → Delete all**. Choose a strong passphrase; you type it at every boot. Keep **Automatic** storage configuration (Btrfs): the image has no LVM or software RAID tools, so a custom layout using either won't boot.
 3. **Network & Host Name:** set the hostname (you can change it later). No network is needed, so "No network devices available" is fine.
 4. **User Creation:** create your user and tick **Make this user administrator**.
 5. **Begin Installation**, then reboot and remove the USB drive.
@@ -328,7 +328,7 @@ virt-manager, libvirt and QEMU are in the image, for trying installers and risky
 virt-manager --connect qemu:///system     # asks for your password once
 ```
 
-UEFI with Secure Boot, an emulated TPM and a NAT network (`virbr0`, 192.168.122.0/24) are available. Storage is disk images in folders (NFS shares work too); iSCSI, Gluster and Ceph pools aren't installed. Copy ISOs to `/var/lib/libvirt/images` first: QEMU isn't allowed to read files in your home directory.
+UEFI with Secure Boot, an emulated TPM and a NAT network (`virbr0`, 192.168.122.0/24) are available. Storage is disk images in folders; NFS, iSCSI, Gluster and Ceph pools aren't supported (the image has no NFS client). Copy ISOs to `/var/lib/libvirt/images` first: QEMU isn't allowed to read files in your home directory.
 
 Deleting a VM that had a TPM leaves its log behind, still carrying the SELinux label libvirt gave it while the VM ran. Remove it with the VM: `sudo rm /var/log/swtpm/libvirt/qemu/<name>-swtpm.log`.
 
