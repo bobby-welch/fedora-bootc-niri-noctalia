@@ -177,6 +177,21 @@ RUN set -eu; \
     fc-cache -f "$fontdir"; \
     rm -f "$archive"
 
+# irqbalance (from the base image) spreads interrupts across CPUs, which helps
+# servers; Debian, Ubuntu and Pop!_OS leave it out of desktop installs. On this
+# laptop it can't move most interrupts (the kernel pins them) and 1.9.5 logs
+# each refusal, thousands of lines a boot. intel-lpmd moves interrupts to the
+# low-power cores itself when irqbalance isn't running.
+# bluez 5.88's bluetooth.service asks for /etc/bluetooth 0755 (upstream fixed a
+# needless 0555), but Fedora's package still creates it 0555, so systemd warns
+# at every start. The check fails once Fedora ships 0755: then drop the chmod.
+RUN dnf5 remove -y irqbalance \
+    && dnf5 clean all \
+    && if rpm -q irqbalance; then exit 1; fi \
+    && grep -qx 'ConfigurationDirectoryMode=0755' /usr/lib/systemd/system/bluetooth.service \
+    && test "$(stat -c %a /etc/bluetooth)" = 555 \
+    && chmod 0755 /etc/bluetooth
+
 # System configuration. Also restores 1password.repo, which its RPM rewrites.
 COPY files/ /
 COPY cosign.pub /etc/pki/containers/fedora-bootc-niri-noctalia.pub
