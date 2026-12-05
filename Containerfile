@@ -197,8 +197,9 @@ RUN dnf5 remove -y irqbalance \
 # Server and enterprise parts of the base image this laptop doesn't use; their
 # services started or were checked at every boot. SSSD: domain logins (Active
 # Directory, FreeIPA, LDAP); authselect's local profile and nsswitch don't use
-# it. NFS client tools and gssproxy (Kerberos for NFS). LVM: the installer
-# guide uses automatic partitioning (Btrfs on LUKS), never LVM.
+# it. NFS client tools, gssproxy (Kerberos for NFS) and the NFS ID-mapping
+# library (nothing else requires it). LVM: the installer guide uses automatic
+# partitioning (Btrfs on LUKS), never LVM.
 # mdadm stays: udisks2 requires it (through libblockdev-mdraid).
 # The build fails if a package is missing beforehand (Fedora renamed or dropped
 # it: update the list), if dnf removes anything else (a new dependent package:
@@ -209,7 +210,7 @@ RUN set -eu; \
           sssd-krb5-common sssd-ldap sssd-nfs-idmap libsss_certmap libsss_idmap \
           libsss_nss_idmap libsss_sudo \
           nfs-utils nfs-common-utils nfs-client-utils nfsv3-client-utils \
-          nfsv4-client-utils gssproxy \
+          nfsv4-client-utils gssproxy libnfsidmap \
           lvm2 lvm2-libs device-mapper-event device-mapper-event-libs"; \
     rpm -q $pkgs; \
     before=$(rpm -qa | wc -l); \
