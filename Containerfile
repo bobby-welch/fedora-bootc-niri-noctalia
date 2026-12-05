@@ -242,7 +242,9 @@ RUN test "$(stat -c '%g:%a' /opt/1Password/1Password-BrowserSupport)" = 1500:275
 # (dracut has no command-line option for it).
 # The build fails on any dracut error, if the dracut modules differ from the
 # base initramfs's (minus lvm and nfs, whose packages are removed above), if
-# Plymouth or a graphics driver got in, or if the fix is missing.
+# Plymouth or a graphics driver got in, or if the fix is missing. The base's
+# 30-bootc-standard.conf adds lvm, so files/ omits it (40-omit-lvm.conf); the
+# build fails once the base stops adding lvm: then delete that file.
 RUN set -eu; \
     if rpm -q plymouth; then exit 1; fi; \
     /tmp/build/patch-dracut-crypt.sh; \
@@ -252,6 +254,8 @@ RUN set -eu; \
     lsinitrd -f usr/lib/dracut/modules.txt "$img" | sort > /tmp/modules.base; \
     test -s /tmp/modules.base; \
     test "$(grep -cxE 'lvm|nfs' /tmp/modules.base)" = 2; \
+    grep -qF ' lvm ' /usr/lib/dracut/dracut.conf.d/30-bootc-standard.conf; \
+    grep -qxF 'omit_dracutmodules+=" lvm "' /usr/lib/dracut/dracut.conf.d/40-omit-lvm.conf; \
     grep -vxE 'lvm|nfs' /tmp/modules.base > /tmp/modules.expected; \
     size_base=$(du -h "$img" | cut -f1); \
     mkdir /var/roothome; \
