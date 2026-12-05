@@ -309,18 +309,22 @@ RUN systemctl disable sshd.service \
     && echo "Firewall zone $(firewall-offline-cmd --get-default-zone) allows: $(firewall-offline-cmd --list-services)"
 
 # systemd-homed manages portable home directories; accounts here are regular
-# ones. It ships in systemd-udev, so it can't be removed: disable it, which also
-# drops its D-Bus alias, so logins can't start it. pam_systemd_home then skips,
-# as it already does for regular accounts (PAM_USER_UNKNOWN, ignored).
+# ones. It ships in systemd-udev, so it can't be removed. Masked, not just
+# disabled: pam_systemd_home asks homed over D-Bus at every login, which would
+# start it on demand (installed systems keep their own D-Bus alias link), and
+# without the unit dbus-broker logs a warning; for a masked unit only a notice.
+# pam_systemd_home then skips, as it already does for regular accounts
+# (PAM_USER_UNKNOWN, ignored).
 # mdadm's weekly RAID check and its monitor: no RAID on these laptops.
 # Anaconda installs don't run systemd's first-boot presets, so these stay off.
 RUN set -eu; \
-    units="systemd-homed.service systemd-homed-activate.service raid-check.timer mdmonitor.service"; \
-    systemctl disable $units; \
+    units="systemd-homed-activate.service raid-check.timer mdmonitor.service"; \
+    systemctl disable systemd-homed.service $units; \
+    systemctl mask systemd-homed.service; \
+    test "$(systemctl is-enabled systemd-homed.service || true)" = masked; \
     for u in $units; do \
       test "$(systemctl is-enabled "$u" || true)" = disabled; \
-    done; \
-    test ! -e /etc/systemd/system/dbus-org.freedesktop.home1.service
+    done
 
 # Flathub is the only Flatpak remote: flatpak adds it from remotes.d the first
 # time it runs, offline. Fedora's unit would add its registry on first boot.
