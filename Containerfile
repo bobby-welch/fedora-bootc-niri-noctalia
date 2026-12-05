@@ -245,6 +245,9 @@ RUN test "$(stat -c '%g:%a' /opt/1Password/1Password-BrowserSupport)" = 1500:275
 # Plymouth or a graphics driver got in, or if the fix is missing. The base's
 # 30-bootc-standard.conf adds lvm, so files/ omits it (40-omit-lvm.conf); the
 # build fails once the base stops adding lvm: then delete that file.
+# 40-install-nsswitch.conf adds /etc/nsswitch.conf (dracut's nfs module used to
+# bring it); the build fails unless its target is in the initramfs and looks
+# up groups with altfiles.
 RUN set -eu; \
     if rpm -q plymouth; then exit 1; fi; \
     /tmp/build/patch-dracut-crypt.sh; \
@@ -274,6 +277,8 @@ RUN set -eu; \
       diff /tmp/modules.expected /tmp/modules.new || true; exit 1; \
     fi; \
     if grep -iE 'plymouth|/kernel/drivers/gpu/' /tmp/initramfs.lst; then exit 1; fi; \
+    grep -qE ' etc/nsswitch\.conf( |$)' /tmp/initramfs.lst; \
+    lsinitrd -f "$(realpath --relative-to=/ /etc/nsswitch.conf)" "$img" | grep -qE '^group:.* altfiles'; \
     crypt=$(grep -o '[^ ]*/hooks/[^ ]*parse-crypt\.sh' /tmp/initramfs.lst | head -1); \
     test -n "$crypt"; \
     if lsinitrd -f "$crypt" "$img" | grep -F 'str_replace "$luksname"'; then exit 1; fi; \
@@ -308,20 +313,13 @@ RUN systemctl disable sshd.service \
     && firewall-offline-cmd --remove-service=ssh \
     && echo "Firewall zone $(firewall-offline-cmd --get-default-zone) allows: $(firewall-offline-cmd --list-services)"
 
-# systemd-homed manages portable home directories; accounts here are regular
-# ones. It ships in systemd-udev, so it can't be removed. Masked, not just
-# disabled: pam_systemd_home asks homed over D-Bus at every login, which would
-# start it on demand (installed systems keep their own D-Bus alias link), and
-# without the unit dbus-broker logs a warning; for a masked unit only a notice.
-# pam_systemd_home then skips, as it already does for regular accounts
-# (PAM_USER_UNKNOWN, ignored).
 # mdadm's weekly RAID check and its monitor: no RAID on these laptops.
 # Anaconda installs don't run systemd's first-boot presets, so these stay off.
+# systemd-homed stays on though unused: accounts-daemon and dbus-broker log a
+# warning at every boot when it's disabled or masked; running idle, it's silent.
 RUN set -eu; \
-    units="systemd-homed-activate.service raid-check.timer mdmonitor.service"; \
-    systemctl disable systemd-homed.service $units; \
-    systemctl mask systemd-homed.service; \
-    test "$(systemctl is-enabled systemd-homed.service || true)" = masked; \
+    units="raid-check.timer mdmonitor.service"; \
+    systemctl disable $units; \
     for u in $units; do \
       test "$(systemctl is-enabled "$u" || true)" = disabled; \
     done
