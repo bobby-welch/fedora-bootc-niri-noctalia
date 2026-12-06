@@ -51,6 +51,11 @@ RUN dnf5 install -y \
     && dnf5 clean all
 
 # Desktop, applications, and CLI tools.
+# Nautilus draws previews through separate thumbnailers: glycin's for images
+# and Papers' for PDFs (without the Papers app). No video thumbnailer for
+# now: most videos are H.264 or HEVC, which Fedora can't decode, and
+# OpenH264's patent licence only covers copies downloaded from Cisco, not one
+# built into this image. gst-thumbnailers would add WebM/VP9 previews.
 RUN dnf5 --setopt=install_weak_deps=False install -y \
       greetd \
       greetd-selinux \
@@ -79,6 +84,8 @@ RUN dnf5 --setopt=install_weak_deps=False install -y \
       gvfs-smb \
       flatpak \
       nautilus \
+      glycin-thumbnailer \
+      papers-thumbnailer \
       adw-gtk3-theme \
       gnome-calculator \
       swayimg \
