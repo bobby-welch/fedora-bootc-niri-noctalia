@@ -56,6 +56,8 @@ RUN dnf5 install -y \
 # now: most videos are H.264 or HEVC, which Fedora can't decode, and
 # OpenH264's patent licence only covers copies downloaded from Cisco, not one
 # built into this image. gst-thumbnailers would add WebM/VP9 previews.
+# default-fonts-core-emoji is Fedora's pick for the color emoji font (Noto
+# Color Emoji today); without it emoji show as empty boxes in Brave.
 RUN dnf5 --setopt=install_weak_deps=False install -y \
       greetd \
       greetd-selinux \
@@ -93,6 +95,7 @@ RUN dnf5 --setopt=install_weak_deps=False install -y \
       zathura-pdf-poppler \
       sound-theme-freedesktop \
       rsms-inter-vf-fonts \
+      default-fonts-core-emoji \
       git-core \
       git-delta \
       git-lfs \
