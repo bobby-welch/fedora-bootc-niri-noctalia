@@ -1,6 +1,6 @@
 # Installer-only ISO (Anaconda). Same pinned base as ../Containerfile;
 # Renovate bumps both pins together.
-FROM quay.io/fedora/fedora-bootc:45@sha256:3bf6c4d64eb02c9ce8496badf62f63dcf2be6a59a46c6579fecd4cfabf1b23bb
+FROM quay.io/fedora/fedora-bootc:45@sha256:ba4cc554293f3fb8846a0cbe469c85f434b2041d20ed49e9a2e38aec383491ae
 
 # Anaconda plus the tools image-builder runs inside this container.
 RUN dnf5 install -y \
