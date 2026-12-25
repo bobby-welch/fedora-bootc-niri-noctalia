@@ -1,6 +1,6 @@
 # Renovate pins this to a digest and auto-merges digest bumps.
 # Fedora release upgrades (45 -> 46) are a deliberate manual change.
-FROM quay.io/fedora/fedora-bootc:45@sha256:7e2f11b6594020e7af7f4f3dd81009bb150704183aacd8fb37eba15a1f847c16
+FROM quay.io/fedora/fedora-bootc:45@sha256:338050e7ee6a4bbe6d04814b09e8f9f66f08e213213eb4a35eea9bf759f4c9a7
 
 # renovate: datasource=github-releases depName=ryanoasis/nerd-fonts
 ARG NERD_FONTS_VERSION=3.5.1
