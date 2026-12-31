@@ -164,7 +164,8 @@ jobs:
 
       # Check the signature the way the laptop will: containers/image with
       # our key (as in `just iso`). cosign verify can pass on signatures
-      # that bootc can't see.
+      # that bootc can't see. Checked, then not stored: an oci: copy can't
+      # hold them.
       - name: Verify signature
         env:
           IMAGE: ${{ needs.build.outputs.image }}
@@ -174,4 +175,4 @@ jobs:
           printf '{"default":[{"type":"reject"}],"transports":{"docker":{"%s":[{"type":"sigstoreSigned","keyPath":"%s","signedIdentity":{"type":"matchRepository"}}]}}}\n' \
             "$IMAGE" "$PWD/cosign.pub" > "$policy"
           skopeo --policy "$policy" --registries.d files/etc/containers/registries.d \
-            copy --quiet "docker://${IMAGE}@${DIGEST}" "oci:$(mktemp -d):verify"
+            copy --quiet --remove-signatures "docker://${IMAGE}@${DIGEST}" "oci:$(mktemp -d):verify"
