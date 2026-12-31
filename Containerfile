@@ -233,6 +233,19 @@ RUN set -eu; \
       if rpm -q "$p"; then exit 1; fi; \
     done
 
+# auditd collects the kernel's audit records (logins, sudo, service events,
+# SELinux denials) in /var/log/audit/audit.log, rotated at 5 x 8 MB. Without a
+# collector the kernel also prints every record to the kernel log, about 120
+# lines a boot, and warns "kauditd_printk_skb: N callbacks suppressed";
+# journald keeps its own copy either way. Fedora's defaults, as on Workstation:
+# no per-process syscall auditing (-a task,never). The build fails if those
+# default rules change or the package stops creating /var/log/audit through
+# tmpfiles (auditd exits without it).
+RUN dnf5 --setopt=install_weak_deps=False install -y audit \
+    && dnf5 clean all \
+    && grep -qx -- '-a task,never' /etc/audit/rules.d/audit.rules \
+    && grep -q '^d /var/log/audit ' /usr/lib/tmpfiles.d/audit.conf
+
 # System configuration. Also restores 1password.repo, which its RPM rewrites.
 COPY files/ /
 COPY cosign.pub /etc/pki/containers/fedora-bootc-niri-noctalia.pub
@@ -308,6 +321,7 @@ RUN systemctl enable \
       bluetooth.service \
       thermald.service \
       intel_lpmd.service \
+      auditd.service \
       firewalld.service \
       flatpak-system-update.timer \
       virtqemud.socket \
