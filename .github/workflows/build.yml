@@ -141,10 +141,14 @@ jobs:
     permissions:
       packages: write # attaches the signature in GHCR
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
       # Stay on cosign v2: containers/image (used by bootc) verifies the
       # classic .sig attachment format, and cosign v3 defaults to the new
-      # bundle format.
-      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+      # bundle format. Installer v4 still installs v2.
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: "v2.6.6"
 
@@ -157,3 +161,17 @@ jobs:
         run: |
           echo "$REGISTRY_TOKEN" | cosign login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           cosign sign --yes --key env://COSIGN_PRIVATE_KEY "$IMAGE_REF"
+
+      # Check the signature the way the laptop will: containers/image with
+      # our key (as in `just iso`). cosign verify can pass on signatures
+      # that bootc can't see.
+      - name: Verify signature
+        env:
+          IMAGE: ${{ needs.build.outputs.image }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          policy=$(mktemp)
+          printf '{"default":[{"type":"reject"}],"transports":{"docker":{"%s":[{"type":"sigstoreSigned","keyPath":"%s","signedIdentity":{"type":"matchRepository"}}]}}}\n' \
+            "$IMAGE" "$PWD/cosign.pub" > "$policy"
+          skopeo --policy "$policy" --registries.d files/etc/containers/registries.d \
+            copy --quiet "docker://${IMAGE}@${DIGEST}" "oci:$(mktemp -d):verify"

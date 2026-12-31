@@ -80,7 +80,7 @@ check ─► build ─► sign
 
 - **check:** for scheduled runs only. Fedora deletes superseded base images from quay soon after publishing new ones. If the pinned base is gone, the run skips until Renovate's bump merges, and fails if the pin hasn't moved for 3 days.
 - **build:** `podman build`; rechunk (content-based layers, so updates download only what changed); verify (bootable label, strict lint); on `main` only, push once under the date tag (`45.YYYYMMDD`) and point `:45` and `latest` at the same digest.
-- **sign:** on `main` only, a separate job in the protected `signing` environment, the only place the private key exists.
+- **sign:** on `main` only, a separate job in the protected `signing` environment, the only place the private key exists; then it verifies the signature with skopeo and `cosign.pub`, exactly as bootc will.
 
 A `main` build is never cancelled: stopping between publish and sign could leave an unsigned image. Outdated PR builds are cancelled.
 
@@ -119,7 +119,7 @@ On the laptop, three files from `files/` define what is accepted:
 
 **Protects against:** tampered or substituted images, a compromised registry, pushes by anyone without the key. **Does not protect against** bad code merged to `main` (branch protection and CI guard that) or a leaked key (rotate; see the migration log).
 
-**cosign** is Sigstore's signing tool. CI stays on cosign v2: bootc and podman verify through the containers/image library, which reads the classic `.sig` format, while cosign v3 defaults to a newer bundle format. Once containers/image supports bundles, CI can move to v3.
+**cosign** is Sigstore's signing tool. CI stays on cosign v2: bootc and podman verify through the containers/image library, which reads the classic `.sig` format, while cosign v3 defaults to a newer bundle format. cosign v2 now gets only security and critical fixes. Once containers/image supports bundles, CI can move to v3. The installer action is on v4, which installs either. Because `cosign verify` can pass on signatures bootc can't see, CI checks each new signature with skopeo, the way bootc does.
 
 ## 5. Freshness: Renovate
 
@@ -130,7 +130,7 @@ Every outside dependency is pinned: the base image by digest, GitHub Actions by 
 | Fedora base digest updates | Auto-merge |
 | Fedora major (45 → 46) | Never proposed; upgrade by hand |
 | GitHub Actions minor, patch, digest | Auto-merge; majors come as PRs for review |
-| cosign and cosign-installer majors | Never proposed (stay on v2) |
+| cosign majors | Never proposed (stay on v2) |
 | `minimumReleaseAge` 3 days (Actions, Nerd Fonts) | New releases wait 3 days; compromised releases are usually pulled by then |
 | Nerd Fonts (regex manager) | PR opened; checksum updated by hand |
 

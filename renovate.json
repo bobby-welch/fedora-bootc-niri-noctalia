@@ -45,10 +45,9 @@
       "automerge": true
     },
     {
-      "description": "Stay on cosign v2 and installer v3: bootc verifies the classic signature format",
+      "description": "Stay on cosign v2: bootc verifies the classic signature format",
       "matchPackageNames": [
-        "sigstore/cosign",
-        "sigstore/cosign-installer"
+        "sigstore/cosign"
       ],
       "matchUpdateTypes": [
         "major"

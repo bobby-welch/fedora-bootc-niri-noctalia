@@ -29,12 +29,12 @@ The full explanation, from the Containerfile to rollbacks, is in [docs/how-it-wo
 
 - **Signed images.** CI signs every published image with a cosign key. The key lives only in a GitHub environment that just the `main` branch can use, so pull requests (including Renovate's) can never reach it.
 - **Enforced on the laptop.** The image's container policy rejects images by default and accepts this one only with a valid signature from our key. After install you turn on bootc's enforcement (see [First boot](#first-boot)).
-- **Verified installer.** `just iso` checks the same signature before embedding the image in the ISO.
+- **Checked like the laptop checks.** Right after signing, CI verifies the signature with skopeo and `cosign.pub`, the same containers/image check bootc applies; `just iso` repeats it before embedding the image in the ISO.
 - **Locked-down defaults.** SSH server off and closed in the firewall (key-only config if you ever start it), Xwayland off, every package repository must have GPG checks on (the build fails otherwise).
 - **DMA protection.** The image turns on the Intel IOMMU (`intel_iommu=on`; Fedora's kernel leaves it off), so every device, internal (Wi-Fi, SSD) or on a Thunderbolt/USB4 port, can only reach the memory it's given. Without it, the kernel turns the IOMMU on only on laptops with Thunderbolt/USB4 whose firmware asks for it, and then only for external devices. `fwupdmgr security` shows `IOMMU: Enabled`. With it on, `bolt` authorizes Thunderbolt devices (docks, drives) automatically; `boltctl list` shows them.
 - **No surprise reboots.** Updates are downloaded and staged automatically, but only apply when you reboot.
 
-Verify any published image yourself, from a checkout of this repo (needs [cosign](https://docs.sigstore.dev/cosign/system_config/installation/)):
+Verify any published image yourself, from a checkout of this repo (needs [cosign](https://docs.sigstore.dev/cosign/system_config/installation/); bootc's own check is the skopeo one CI runs):
 
 ```bash
 cosign verify --key cosign.pub ghcr.io/bobby-welch/fedora-bootc-niri-noctalia:45
@@ -300,7 +300,7 @@ Renovate never proposes this; you do it when you're ready, usually a few weeks a
 | GitHub Actions | `.github/workflows/build.yml` (pinned to commit SHAs) | Waits 3 days after a release, then merges itself once `build` passes. |
 | Nerd Fonts | `NERD_FONTS_VERSION` in `Containerfile` | Waits 3 days, opens a PR. **Needs you:** update the checksum (below). |
 | Fedora release (45 → 46) | | Never proposed. Upgrading Fedora is a deliberate manual change. |
-| cosign v3 / cosign-installer v4 | | Never proposed. bootc verifies the signature format cosign v2 produces. |
+| cosign v3 | `cosign-release` in `.github/workflows/build.yml` | Never proposed. bootc verifies the signature format cosign v2 produces. |
 
 "Merges itself" is safe because branch protection requires the `build` check: a pull request that fails to build can't merge.
 
